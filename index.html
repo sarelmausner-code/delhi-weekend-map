@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0710">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>דלהי האפלה · מפת הסופ״ש</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #0b0710;
+    --panel: rgba(16, 11, 22, 0.94);
+    --panel-2: #17101f;
+    --ink: #ece4f2;
+    --muted: #a79bb3;
+    --line: #3a2a48;
+    --blood: #b3122e;
+    --blood-2: #e0304f;
+    --gold: #c9a35a;
+    --fri: #d7263d;
+    --sat: #8b4fd1;
+    --shop: #c9a35a;
+    --dark: #6f7f8f;
+    --venue: #d2691e;
+    --hotel: #f2e6c2;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Heebo", Arial, sans-serif; overflow: hidden; }
+  #map { position: absolute; inset: 0; background: #0b0710; }
+  .leaflet-container { background: #0b0710; font-family: inherit; }
+  .leaflet-control-attribution { background: rgba(11,7,16,.7) !important; color: #8d8299 !important; font-size: 10px; }
+  .leaflet-control-attribution a { color: #b3a6c2 !important; }
+  .leaflet-bar a { background: var(--panel-2); color: var(--ink); border-color: var(--line); }
+  .leaflet-bar a:hover { background: #241830; }
+
+  /* Top bar */
+  .topbar {
+    position: absolute; z-index: 1000; top: 0; right: 0; left: 0;
+    padding: calc(8px + var(--safe-top)) 10px 8px;
+    background: linear-gradient(180deg, rgba(11,7,16,.96) 0%, rgba(11,7,16,.85) 70%, rgba(11,7,16,0) 100%);
+    pointer-events: none;
+  }
+  .title-row { display: flex; align-items: baseline; gap: 10px; pointer-events: auto; flex-wrap: wrap; row-gap: 2px; }
+  h1 { margin: 0; font-size: 18px; white-space: nowrap; letter-spacing: .5px; font-weight: 700; color: #f4ecf7; text-shadow: 0 0 14px rgba(179,18,46,.55); }
+  h1 span { color: var(--blood-2); }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 4px; pointer-events: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; border: 1px solid var(--line); background: rgba(23,16,31,.9); color: var(--ink);
+    border-radius: 999px; padding: 7px 13px; font-size: 14px; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c, #aaa); box-shadow: 0 0 6px var(--c, #aaa); }
+  .chip[aria-pressed="true"] { border-color: var(--blood-2); background: #2a1220; box-shadow: 0 0 0 1px var(--blood) inset; }
+  .chip .n { color: var(--muted); font-size: 12px; }
+
+  /* Pins */
+  .pin { position: relative; width: 30px; height: 30px; }
+  .pin .body {
+    width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    background: var(--c); border: 2px solid #0b0710; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 0 12px var(--c);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pin .num { transform: rotate(45deg); color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+  .pin.sel .body { border-color: #fff; box-shadow: 0 0 0 3px #fff, 0 0 18px var(--c); }
+  .hotel-pin {
+    width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7dc, #d8bf7a 60%, #8d7333);
+    border: 2px solid #0b0710; box-shadow: 0 0 0 2px #f2e6c2, 0 0 22px rgba(242,230,194,.8);
+    display: flex; align-items: center; justify-content: center; font-size: 22px; color: #2a1d05;
+  }
+
+  /* Popup */
+  .leaflet-popup-content-wrapper { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+  .leaflet-popup-tip { background: var(--panel-2); border: 1px solid var(--line); }
+  .leaflet-popup-content { margin: 12px 14px; direction: rtl; text-align: right; width: 250px !important; }
+  .leaflet-popup-close-button { color: var(--muted) !important; left: 6px; right: auto !important; top: 4px !important; font-size: 20px !important; }
+  .pp-cat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .pp-cat .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .pp-name { font-size: 17px; font-weight: 700; margin: 4px 0 6px; line-height: 1.25; }
+  .pp-name a { color: #f4ecf7; text-decoration: underline; text-decoration-color: var(--blood-2); }
+  .pp-row { font-size: 13.5px; margin: 2px 0; color: #d9cfe2; }
+  .pp-row b { color: var(--gold); font-weight: 600; }
+  .pp-note { font-size: 13px; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
+  .pp-actions { display: flex; flex-direction: column; gap: 6px; }
+  .btn { display: block; text-align: center; border-radius: 10px; padding: 10px 12px; font-size: 15px; font-weight: 700; text-decoration: none; }
+  .btn-gmaps { background: linear-gradient(180deg, #c8163a, #8e0d27); color: #fff !important; border: 1px solid #e0304f; }
+  .btn-dir { background: transparent; color: var(--ink) !important; border: 1px solid var(--line); font-weight: 600; }
+
+  /* List panel */
+  .list {
+    position: absolute; z-index: 1100; background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; transition: transform .25s ease;
+  }
+  .list-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .list-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  .list-head .toggle { color: var(--muted); font-size: 13px; }
+  .list-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 8px calc(10px + var(--safe-bottom)); }
+  .grp { font-size: 12px; color: var(--gold); margin: 10px 6px 4px; letter-spacing: .4px; }
+  .item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 8px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+  .item:hover, .item.sel { background: #1e1429; border-color: var(--line); }
+  .item .badge { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .item .badge.hotel { background: radial-gradient(circle at 35% 30%, #fff7dc, #d8bf7a 60%, #8d7333); color: #2a1d05; font-size: 15px; }
+  .item .t { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+  .item .d { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; }
+
+  /* Phone: bottom sheet */
+  @media (max-width: 899px) {
+    .list { right: 0; left: 0; bottom: 0; border-radius: 18px 18px 0 0; max-height: 62%; }
+    .list.collapsed { transform: translateY(calc(100% - 52px - var(--safe-bottom))); }
+    .list-head::before { content: ""; position: absolute; top: 6px; right: 50%; transform: translateX(50%); width: 38px; height: 4px; border-radius: 2px; background: #4a3a58; }
+    .leaflet-bottom.leaflet-right { bottom: 60px; }
+  }
+  /* Desktop 16:9: side panel on the right (RTL start) */
+  @media (min-width: 900px) {
+    .list { top: 104px; right: 12px; bottom: 12px; width: 360px; border-radius: 16px; }
+    .list.collapsed { transform: translateX(calc(100% + 14px)); }
+    .side-open {
+      position: absolute; z-index: 1100; top: 112px; right: 12px; display: none;
+      background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; font: inherit; font-size: 14px; cursor: pointer;
+    }
+    body.list-collapsed .side-open { display: block; }
+  }
+  .side-open { display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="topbar">
+  <div class="title-row">
+    <h1>דלהי <span>האפלה</span> · מפת הסופ״ש</h1>
+    <div class="subtitle">שישי 11.12 – שבת 12.12 · יוצאים בראשון בבוקר</div>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<button class="side-open" id="sideOpen">☰ רשימת המקומות</button>
+
+<aside class="list" id="list">
+  <div class="list-head" id="listHead">
+    <h2 id="listTitle">כל המקומות</h2>
+    <span class="toggle" id="listToggle">הסתר ▾</span>
+  </div>
+  <div class="list-body" id="listBody"></div>
+  <div class="legend" id="legend"></div>
+</aside>
+
+<script>
+const HOTEL = {
+  id: "hotel",
+  name: "JW Marriott Hotel New Delhi Aerocity",
+  address: "Asset Area 4, Hospitality District, Aerocity, New Delhi 110037",
+  lat: 28.553185, lng: 77.12135,
+  note: "המלון שלך, ליד נמל התעופה IGI.",
+};
+
+const CATS = {
+  fri:   { label: "שישי",          color: "#d7263d" },
+  sat:   { label: "שבת",           color: "#8b4fd1" },
+  shop:  { label: "שופינג",        color: "#c9a35a" },
+  dark:  { label: "היסטוריה אפלה", color: "#6f7f8f" },
+  venue: { label: "מועדונים",      color: "#d2691e" },
+};
+
+const PLACES = [
+  { id: "glitchlabs", name: "Glitchlabs: Natte Visstick", cats: ["fri"], pin: "fri", pinless: true,
+    when: "שישי 11.12, 18:00 עד 01:30", price: "החל מ-₹1,799, ועוד דמי כניסה חובה בשער",
+    note: "ריייב טכנו. המקום בגורגאון עוד לא פורסם, אז הוא מופיע רק ברשימה.",
+    query: "Glitchlabs Natte Visstick Gurugram",
+    href: "https://delhi2go.in/event/glitchlabs-presents-natte-visstick-20261211-54712d" },
+  { id: "nrg", name: "NRG INDIA ft. Restricted", cats: ["fri"], pin: "fri",
+    lat: 28.405238, lng: 77.060766,
+    when: "שישי 11.12, 21:00 עד שבת 03:00",
+    note: "הארד טכנו. לפי דף הכרטיסים המקום הוא ROOM XO בסקטור 65, גורגאון.",
+    query: "ROOM XO, AIPL Joy Central, Sector 65, Gurugram",
+    href: "https://www.district.in/events/nrg-india-ft-restricted-delhi-ncr-buy-tickets" },
+  { id: "bisector", name: "Bisector & Friends at Summer House", cats: ["fri"], pin: "fri",
+    lat: 28.55226, lng: 77.20377,
+    when: "שישי 11.12, 21:00 עד שבת 01:00", price: "כניסה חינם",
+    note: "Summer House Cafe, קומה 1, Aurobindo Place Market, האוז קאס. מוזיקה חיה ואינדי.",
+    query: "Summer House Cafe, Aurobindo Place Market, Hauz Khas, New Delhi",
+    href: "https://delhi2go.in/event/bisector-friends-at-summer-house-20261211-e55714" },
+  { id: "foodwalk", name: "סיור אוכל בדלהי העתיקה", cats: ["sat"], pin: "sat",
+    lat: 28.6507, lng: 77.2334,
+    when: "שבת 12.12, 07:30 עד 10:30 (חורף)", price: "₹1,000 + 5% GST",
+    note: "סיור האוכל של דלהי טוריזם, יוצא מג׳אמה מסג׳יד, רק לפי דרישת קבוצה של לפחות 6.",
+    query: "Jama Masjid, Old Delhi",
+    href: "https://www.delhitourism.gov.in/booking/heritage_walk.html" },
+  { id: "feroz-walk", name: "סיור רדוף בפירוז שאה קוטלה", cats: ["sat", "dark"], pin: "sat",
+    lat: 28.63496, lng: 77.24269,
+    when: "שבת 12.12, 16:30 עד 18:00 (חורף)", price: "₹800 + 5% GST",
+    note: "המסלול עובר מחוני דרוואזה אל הג׳ינים. יוצא רק לפי דרישת קבוצה של לפחות 6, ובלי ילדים מתחת לגיל 15.",
+    query: "Feroz Shah Kotla, New Delhi",
+    href: "https://www.delhitourism.gov.in/booking/heritage_walk.html" },
+  { id: "qutub", name: "Raat Ke Afsane: קוטוב מינאר", cats: ["sat"], pin: "sat",
+    lat: 28.52435, lng: 77.18525,
+    when: "שבת 12.12, 17:00",
+    note: "סיור סיפורים בערב במתחם קוטוב מינאר.",
+    query: "Qutub Minar, Mehrauli, New Delhi",
+    href: "https://delhi2go.in/events/heritage" },
+  { id: "redfort", name: "סיור לילה במבצר האדום", cats: ["sat"], pin: "sat",
+    lat: 28.65583, lng: 77.24083,
+    when: "שבת 12.12, 19:30",
+    note: "נקודת המפגש: שער הכניסה למבצר האדום, דלהי העתיקה.",
+    query: "Red Fort, Old Delhi",
+    href: "https://delhi2go.in/events/heritage" },
+  { id: "terminalv", name: "Terminal V עם Yanamaste", cats: ["sat", "venue"], pin: "sat",
+    lat: 28.5681, lng: 77.22219,
+    when: "שבת 12.12, 21:00",
+    note: "ערב טכנו ב-Bianco, D1/A, South Extension. הסיכה על אזור סאות׳ אקסטנשן.",
+    query: "Bianco, D1/A, South Extension, Block M, New Delhi",
+    href: "https://catscandance.com/gigs/terminal-v-delhi-featuring-yanamaste-and-more-b7b90d76" },
+  { id: "blot", name: "12:12 | BLOT!", cats: ["sat"], pin: "sat",
+    lat: 28.54711, lng: 77.2517,
+    when: "שבת 12.12, 22:00", price: "₹699",
+    note: "האוס וטכנו ב-Brown Cortile, קומה 1 בבניין Paras Cinema, נהרו פלייס. הכרטיס וה-QR רק באפליקציית SkillBox.",
+    query: "Brown Cortile, Paras Cinema, Nehru Place, New Delhi",
+    href: "https://www.skillboxes.com/events/blot-at-brown-cortile-by-dance-collective-sbbnueml" },
+  { id: "punk", name: "PUNK", cats: ["shop"], pin: "shop",
+    lat: 28.52534, lng: 77.27746,
+    when: "כל יום 11:30 עד 22:00",
+    note: "מותג אופנה אלטרנטיבי הודי עם קולקציות גותיות. A-292/1, קומה 1, אוחלה אינדסטריאל אייריא, פייז 1.",
+    query: "PUNK, A-292/1, Okhla Industrial Area Phase 1, New Delhi",
+    href: "https://punkindia.com/pages/offline-stores" },
+  { id: "clydes", name: "Clydes, פאליקה בזאר", cats: ["shop"], pin: "shop",
+    lat: 28.63089, lng: 77.21858,
+    note: "מרצ׳נדייז של להקות רוק ומטאל, חנות 76 בפאליקה בזאר, קונוט פלייס.",
+    query: "Clydes, Shop 76, Palika Bazaar, Connaught Place, New Delhi",
+    href: "https://www.reddit.com/r/delhi/comments/1msu02w/metal_tshirt_store_in_cp/" },
+  { id: "huckleberry", name: "Huckleberry Hangers", cats: ["shop"], pin: "shop",
+    lat: 28.5536, lng: 77.19422,
+    when: "כל יום 12:00 עד 21:30",
+    note: "חנות יד שנייה בהאוז קאס וילג׳, ידועה באוסף המגפיים. 50 E, Hauz Khas Fort Rd, מתחת ל-Mia Bella.",
+    query: "Huckleberry Hangers, Hauz Khas Village, New Delhi",
+    href: "https://www.timeout.com/delhi/shopping/best-thrift-stores" },
+  { id: "janpath", name: "שוק ג׳נפת", cats: ["shop"], pin: "shop",
+    lat: 28.62336, lng: 77.21905,
+    note: "תכשיטי כסף זולים, צ׳וקרים וטבעות.",
+    query: "Janpath Market, New Delhi",
+    href: "https://www.delhitourism.gov.in/shopping/janpath.html" },
+  { id: "sarojini", name: "שוק סרוג׳יני נגר", cats: ["shop"], pin: "shop",
+    lat: 28.57692, lng: 77.19626,
+    note: "בגדים שחורים בזול.",
+    query: "Sarojini Nagar Market, New Delhi" },
+  { id: "bunkerz", name: "Bunkerz Inks", cats: ["shop"], pin: "shop",
+    lat: 28.55452, lng: 77.19403,
+    note: "קעקועים ופירסינג. 13-A, קומה 1, ליד האגם, מעל Gypsy Cafe, האוז קאס וילג׳.",
+    query: "Bunkerz Inks, Hauz Khas Village, New Delhi",
+    href: "https://www.bunkerzinks.com/" },
+  { id: "rabbit", name: "The Rabbit Hole", cats: ["shop"], pin: "shop",
+    lat: 28.5534, lng: 77.19417,
+    note: "קעקועים ופירסינג, 21-A, האוז קאס וילג׳.",
+    query: "The Rabbit Hole tattoo, 21-A, Hauz Khas Village, New Delhi",
+    href: "https://lbb.in/delhi/the-rabbit-hole-tattoo-studio-hkv/" },
+  { id: "khooni", name: "חוני דרוואזה (שער הדמים)", cats: ["dark"], pin: "dark",
+    lat: 28.63599, lng: 77.24102,
+    note: "שער מהמאה ה-16 צמוד לפירוז שאה קוטלה, ונקודת הפתיחה של הסיור הרדוף.",
+    query: "Khooni Darwaza, New Delhi" },
+  { id: "agrasen", name: "אגרסן קי באולי", cats: ["dark"], pin: "dark",
+    lat: 28.62608, lng: 77.22501,
+    note: "מדרגות באר עתיקות ליד קונוט פלייס.",
+    query: "Agrasen ki Baoli, Hailey Road, New Delhi" },
+  { id: "jamali", name: "ג׳מאלי כמאלי", cats: ["dark"], pin: "dark",
+    lat: 28.51958, lng: 77.18712,
+    note: "מסגד וקבר סופיים מהמאה ה-16 בפארק הארכיאולוגי של מהראולי, עם אגדות על ג׳ינים.",
+    query: "Jamali Kamali Mosque and Tomb, Mehrauli, New Delhi" },
+  { id: "bhuli", name: "בהולי בהטיארי קא מאהל", cats: ["dark"], pin: "dark",
+    lat: 28.64183, lng: 77.19817,
+    note: "חורבה ״רדופה״ מהמאה ה-14 ברכס המרכזי, מאחורי תחנת המטרו ג׳אנדוואלן. שלט בכניסה אוסר כניסה אחרי השקיעה, אז רק באור יום.",
+    query: "Bhuli Bhatiyari Ka Mahal, New Delhi",
+    href: "https://lbb.in/delhi/walk-bhuli-bhatiyari-mahal/" },
+  { id: "malcha", name: "מלצ׳ה מאהל", cats: ["dark"], pin: "dark",
+    lat: 28.60959, lng: 77.1811,
+    note: "ביתן ציד ביער הרכס. הסיורים לשם בוטלו, אז רואים אותו רק מבחוץ.",
+    query: "Malcha Mahal, New Delhi",
+    href: "https://indianexpress.com/article/cities/delhi/delhis-malcha-mahal-taken-off-delhis-haunted-walk-circuit-heres-why-9400919/" },
+  { id: "antisocial", name: "antiSOCIAL", cats: ["venue"], pin: "venue",
+    lat: 28.5539, lng: 77.194,
+    note: "מועדון רוק ואלטרנטיבי קבוע, 9-A ו-12, האוז קאס וילג׳.",
+    query: "antiSOCIAL, Hauz Khas Village, New Delhi" },
+  { id: "depot48", name: "Depot48", cats: ["venue"], pin: "venue",
+    lat: 28.53416, lng: 77.24301,
+    note: "מועדון הופעות קבוע, M-9, M Block Market, GK-2.",
+    query: "Depot48, M Block Market, Greater Kailash 2, New Delhi",
+    href: "https://depot48.com/" },
+];
+
+// number pins in order
+let n = 0;
+PLACES.forEach(p => { if (!p.pinless) p.num = ++n; });
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// isolate Latin-named items so the RTL page doesn't reorder them
+const nm = s => (/^[A-Za-z0-9₹]/.test(String(s).trim()) ? '<bdi dir="ltr">' + esc(s) + "</bdi>" : esc(s));
+// split "a · b · c" and isolate each piece by its own first strong char
+const parts = s => String(s).split(" · ").map(x => nm(x)).join(" · ");
+const gmaps = q => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+const gdir = q => "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent("JW Marriott Hotel New Delhi Aerocity") + "&destination=" + encodeURIComponent(q);
+
+const map = L.map("map", { zoomControl: false, attributionControl: true });
+L.control.zoom({ position: "bottomleft" }).addTo(map);
+const esriAttr = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 16, maxNativeZoom: 16, attribution: esriAttr,
+}).addTo(map);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 16, maxNativeZoom: 16,
+}).addTo(map);
+
+const markers = {};
+
+function popupHtml(p) {
+  const c = CATS[p.pin] ? CATS[p.pin].color : "#aaa";
+  const cats = p.cats.map(k => CATS[k].label).join(" · ");
+  let h = '<div class="pp-cat"><span class="dot" style="--c:' + c + '"></span>' + esc(cats) + "</div>";
+  h += '<div class="pp-name" dir="auto">' + (p.href ? '<a href="' + esc(p.href) + '" target="_blank" rel="noopener">' + nm(p.name) + "</a>" : nm(p.name)) + "</div>";
+  if (p.when) h += '<div class="pp-row"><b>מתי:</b> <bdi>' + esc(p.when) + "</bdi></div>";
+  if (p.price) h += '<div class="pp-row"><b>מחיר:</b> <bdi>' + esc(p.price) + "</bdi></div>";
+  if (p.note) h += '<div class="pp-note" dir="auto">' + esc(p.note) + "</div>";
+  h += '<div class="pp-actions"><a class="btn btn-gmaps" href="' + gmaps(p.query) + '" target="_blank" rel="noopener">פתח בגוגל מפות</a>';
+  if (p.id !== "hotel") h += '<a class="btn btn-dir" href="' + gdir(p.query) + '" target="_blank" rel="noopener">ניווט מהמלון</a>';
+  h += "</div>";
+  return h;
+}
+
+function pinIcon(p, sel) {
+  const c = CATS[p.pin].color;
+  return L.divIcon({
+    className: "",
+    html: '<div class="pin' + (sel ? " sel" : "") + '" style="--c:' + c + '"><div class="body"><span class="num">' + p.num + "</span></div></div>",
+    iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30],
+  });
+}
+
+PLACES.forEach(p => {
+  if (p.pinless) return;
+  const m = L.marker([p.lat, p.lng], { icon: pinIcon(p, false), title: p.name }).addTo(map);
+  m.bindPopup(popupHtml(p), { maxWidth: 280, autoPanPaddingTopLeft: [20, 120], autoPanPaddingBottomRight: [20, 80] });
+  m.on("click", () => selectItem(p.id, false));
+  markers[p.id] = m;
+});
+
+const hotelMarker = L.marker([HOTEL.lat, HOTEL.lng], {
+  icon: L.divIcon({ className: "", html: '<div class="hotel-pin">★</div>', iconSize: [40, 40], iconAnchor: [20, 20], popupAnchor: [0, -22] }),
+  title: HOTEL.name, zIndexOffset: 1000,
+}).addTo(map);
+hotelMarker.bindPopup(popupHtml({ ...HOTEL, cats: [], query: "JW Marriott Hotel New Delhi Aerocity, Asset Area 4, Aerocity" }).replace('<div class="pp-cat"><span class="dot" style="--c:#aaa"></span></div>', '<div class="pp-cat">★ המלון</div>'), { maxWidth: 280 });
+hotelMarker.on("click", () => selectItem("hotel", false));
+
+// ---- UI state
+let filter = "all";
+let selectedId = null;
+const chipsEl = document.getElementById("chips");
+const listEl = document.getElementById("list");
+const listBody = document.getElementById("listBody");
+const listTitle = document.getElementById("listTitle");
+const listToggle = document.getElementById("listToggle");
+
+const FILTERS = [{ key: "all", label: "הכל" }, ...Object.keys(CATS).map(k => ({ key: k, label: CATS[k].label, color: CATS[k].color }))];
+FILTERS.forEach(f => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.dataset.key = f.key;
+  const count = f.key === "all" ? PLACES.length : PLACES.filter(p => p.cats.includes(f.key)).length;
+  b.innerHTML = (f.color ? '<span class="dot" style="--c:' + f.color + '"></span>' : "") + esc(f.label) + ' <span class="n">' + count + "</span>";
+  b.setAttribute("aria-pressed", f.key === "all" ? "true" : "false");
+  b.addEventListener("click", () => setFilter(f.key));
+  chipsEl.appendChild(b);
+});
+
+document.getElementById("legend").innerHTML =
+  '<span><i style="--c:#f2e6c2"></i>★ המלון</span>' +
+  Object.values(CATS).map(c => '<span><i style="--c:' + c.color + '"></i>' + esc(c.label) + "</span>").join("");
+
+function visible(p) { return filter === "all" || p.cats.includes(filter); }
+
+function setFilter(f) {
+  filter = f;
+  [...chipsEl.children].forEach(b => b.setAttribute("aria-pressed", b.dataset.key === f ? "true" : "false"));
+  PLACES.forEach(p => {
+    const m = markers[p.id];
+    if (!m) return;
+    if (visible(p)) { if (!map.hasLayer(m)) m.addTo(map); }
+    else if (map.hasLayer(m)) map.removeLayer(m);
+  });
+  if (selectedId && selectedId !== "hotel") {
+    const sp = PLACES.find(p => p.id === selectedId);
+    if (sp && !visible(sp)) { selectedId = null; map.closePopup(); }
+  }
+  listTitle.textContent = f === "all" ? "כל המקומות" : CATS[f].label;
+  renderList();
+  fitAll();
+}
+
+function itemHtml(p, isHotel) {
+  const c = isHotel ? "" : CATS[p.pin].color;
+  const d = [p.when, p.price].filter(Boolean).join(" · ");
+  return '<div class="item' + (selectedId === p.id ? " sel" : "") + '" data-id="' + p.id + '">' +
+    '<div class="badge' + (isHotel ? " hotel" : "") + '"' + (c ? ' style="--c:' + c + ';background:' + c + '"' : "") + '>' + (isHotel ? "★" : (p.num || "–")) + "</div>" +
+    '<div><div class="t" dir="auto">' + nm(p.name) + (p.pinless ? ' <span style="color:var(--muted);font-weight:400">(בלי סיכה)</span>' : "") + "</div>" +
+    (d ? '<div class="d" dir="auto">' + parts(d) + "</div>" : "") + "</div></div>";
+}
+
+function renderList() {
+  const groups = [
+    { label: "★ המלון", items: [HOTEL], hotel: true },
+    { label: "שישי 11.12", key: "fri" },
+    { label: "שבת 12.12", key: "sat" },
+    { label: "שופינג", key: "shop" },
+    { label: "היסטוריה אפלה", key: "dark" },
+    { label: "מועדונים", key: "venue" },
+  ];
+  let html = "";
+  const placed = new Set();
+  groups.forEach(g => {
+    if (g.hotel) {
+      html += '<div class="grp">' + g.label + "</div>" + itemHtml({ ...HOTEL, when: HOTEL.address }, true);
+      return;
+    }
+    if (filter !== "all" && filter !== g.key) return;
+    const items = PLACES.filter(p => p.cats.includes(g.key) && !placed.has(p.id) && (filter === "all" || p.cats.includes(filter)));
+    if (!items.length) return;
+    items.forEach(p => placed.add(p.id));
+    html += '<div class="grp">' + g.label + "</div>" + items.map(p => itemHtml(p, false)).join("");
+  });
+  listBody.innerHTML = html;
+  listBody.querySelectorAll(".item").forEach(el => el.addEventListener("click", () => selectItem(el.dataset.id, true)));
+}
+
+function panelPadding() {
+  const desktop = window.innerWidth >= 900;
+  const collapsed = listEl.classList.contains("collapsed");
+  if (desktop) return { right: collapsed ? 30 : 390, left: 30, top: 120, bottom: 30 };
+  const sheet = collapsed ? 70 : Math.min(listEl.offsetHeight, window.innerHeight * 0.62) + 10;
+  return { right: 20, left: 20, top: 120, bottom: sheet };
+}
+
+function selectItem(id, fly) {
+  selectedId = id;
+  const p = id === "hotel" ? HOTEL : PLACES.find(x => x.id === id);
+  listBody.querySelectorAll(".item").forEach(el => el.classList.toggle("sel", el.dataset.id === id));
+  PLACES.forEach(q => { if (markers[q.id]) markers[q.id].setIcon(pinIcon(q, q.id === id)); });
+  if (p.pinless) { map.closePopup(); return; }
+  const m = id === "hotel" ? hotelMarker : markers[id];
+  if (!m) return;
+  if (window.innerWidth < 900 && !listEl.classList.contains("collapsed")) setCollapsed(true);
+  const z = Math.max(map.getZoom(), 15);
+  if (fly) map.flyTo(m.getLatLng(), z, { duration: 0.8 });
+  setTimeout(() => m.openPopup(), fly ? 850 : 0);
+}
+
+function fitAll() {
+  const pts = PLACES.filter(p => !p.pinless && visible(p)).map(p => [p.lat, p.lng]);
+  pts.push([HOTEL.lat, HOTEL.lng]);
+  const pad = panelPadding();
+  map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [pad.left, pad.top], paddingBottomRight: [pad.right, pad.bottom] });
+}
+
+function setCollapsed(c) {
+  listEl.classList.toggle("collapsed", c);
+  document.body.classList.toggle("list-collapsed", c);
+  listToggle.textContent = c ? "הצג ▴" : "הסתר ▾";
+}
+
+document.getElementById("listHead").addEventListener("click", () => setCollapsed(!listEl.classList.contains("collapsed")));
+document.getElementById("sideOpen").addEventListener("click", () => setCollapsed(false));
+
+// swipe on sheet header (phone)
+let touchY = null;
+document.getElementById("listHead").addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+document.getElementById("listHead").addEventListener("touchend", e => {
+  if (touchY === null) return;
+  const dy = e.changedTouches[0].clientY - touchY;
+  if (dy > 30) setCollapsed(true);
+  if (dy < -30) setCollapsed(false);
+  touchY = null;
+});
+
+map.on("popupclose", () => {
+  PLACES.forEach(q => { if (markers[q.id]) markers[q.id].setIcon(pinIcon(q, false)); });
+});
+
+// phone starts with the list collapsed so the map fills the screen
+if (window.innerWidth < 900) setCollapsed(true);
+renderList();
+fitAll();
+window.addEventListener("resize", () => { if (!selectedId) fitAll(); });
+</script>
+</body>
+</html>
