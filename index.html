@@ -696,8 +696,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Heebo", Arial, sans-serif; overflow: hidden; }
-  #map { position: absolute; inset: 0; background: #0b0710; }
-  .leaflet-container { background: #0b0710; font-family: inherit; }
+  #map { position: absolute; inset: 0; background: #e8e4dc; }
+  .leaflet-container { background: #e8e4dc; font-family: inherit; }
   .leaflet-control-attribution { background: rgba(11,7,16,.7) !important; color: #8d8299 !important; font-size: 10px; }
   .leaflet-control-attribution a { color: #b3a6c2 !important; }
   .leaflet-bar a { background: var(--panel-2); color: var(--ink); border-color: var(--line); }
@@ -974,12 +974,7 @@ const gdir = q => "https://www.google.com/maps/dir/?api=1&origin=" + encodeURICo
 const map = L.map("map", { zoomControl: false, attributionControl: true });
 L.control.zoom({ position: "bottomleft" }).addTo(map);
 const esriAttr = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-  maxZoom: 16, maxNativeZoom: 16, attribution: esriAttr,
-}).addTo(map);
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
-  maxZoom: 16, maxNativeZoom: 16,
-}).addTo(map);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {maxZoom:19, attribution:"Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
 
 const markers = {};
 
