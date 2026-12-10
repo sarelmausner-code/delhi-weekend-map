@@ -984,12 +984,13 @@ function popupHtml(p) {
   const c = CATS[p.pin] ? CATS[p.pin].color : "#aaa";
   const cats = p.cats.map(k => CATS[k].label).join(" · ");
   let h = '<div class="pp-cat"><span class="dot" style="--c:' + c + '"></span>' + esc(cats) + "</div>";
-  h += '<div class="pp-name" dir="auto">' + (p.href ? '<a href="' + esc(p.href) + '" target="_blank" rel="noopener">' + nm(p.name) + "</a>" : nm(p.name)) + "</div>";
+  h += '<div class="pp-name" dir="auto">' + (p.href ? '<a href="' + esc(p.href) + '">' + nm(p.name) + "</a>" : nm(p.name)) + "</div>";
   if (p.when) h += '<div class="pp-row"><b>מתי:</b> <bdi>' + esc(p.when) + "</bdi></div>";
   if (p.price) h += '<div class="pp-row"><b>מחיר:</b> <bdi>' + esc(p.price) + "</bdi></div>";
   if (p.note) h += '<div class="pp-note" dir="auto">' + esc(p.note) + "</div>";
-  h += '<div class="pp-actions"><a class="btn btn-gmaps" href="' + gmaps(p.query) + '" target="_blank" rel="noopener">פתח בגוגל מפות</a>';
-  if (p.id !== "hotel") h += '<a class="btn btn-dir" href="' + gdir(p.query) + '" target="_blank" rel="noopener">ניווט מהמלון</a>';
+  h += '<div class="pp-actions"><a class="btn btn-gmaps" href="' + gmaps(p.query) + '">פתח בגוגל מפות</a>';
+  if (p.id !== "hotel") h += '<a class="btn btn-dir" href="' + gdir(p.query) + '">ניווט מהמלון</a>';
+  h += '<a class="btn btn-gmaps" href="https://maps.apple.com/?q=' + encodeURIComponent(p.name || p.query) + '&ll=' + p.lat + ',' + p.lng + '">Apple Maps</a>';
   h += "</div>";
   return h;
 }
